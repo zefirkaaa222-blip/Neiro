@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Мой ИИ</title>
+<style>
+:root{color-scheme:light dark;--bg:#dfe9f7;--dot:#c3d3ee;--card:#fff;--text:#17213a;--muted:#697795;--a:#3d8bfd;--b:#8a5cf6}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1524;--dot:#1a2540;--card:#1c2740;--text:#eaf0ff;--muted:#8c9bbd}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(var(--dot) 2px,transparent 3px) 0 0/28px 28px var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;background:var(--card);padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+header .face{width:52px;height:52px}
+small,#status{color:var(--muted);font-size:13px}
+b{display:block;font-size:18px}
+main{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:12px}
+#start{margin:auto;width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+#start .face{width:170px;height:170px}
+select,button,textarea{font:inherit;color:var(--text);background:var(--card);border:0;border-radius:24px;padding:12px 18px;min-height:48px}
+button{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:600;transition:transform .15s}
+button:active{transform:scale(.92)}
+button:disabled{opacity:.5}
+#model,#load,progress{width:100%}
+progress{accent-color:var(--b)}
+.msg{align-self:flex-start;max-width:85%;background:var(--card);border-radius:18px 18px 18px 4px;padding:9px 13px;white-space:pre-wrap;overflow-wrap:anywhere;animation:pop .3s cubic-bezier(.2,1.6,.4,1);transform-origin:bottom left}
+.msg small{display:block;text-align:right;font-size:11px;color:inherit;opacity:.6}
+.me{align-self:flex-end;background:linear-gradient(135deg,var(--a),var(--b));color:#fff;border-radius:18px 18px 4px 18px;transform-origin:bottom right}
+@keyframes pop{from{opacity:0;transform:scale(.6) translateY(14px)}}
+.dots i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--muted);animation:hop .5s infinite alternate}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{to{transform:translateY(-6px)}}
+footer{display:flex;gap:8px;align-items:flex-end;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+textarea{flex:1;min-width:0;resize:none}
+#send{width:48px;padding:0;border-radius:50%}
+
+.face{flex:none;border-radius:50%;background:radial-gradient(circle at 32% 25%,#d5c8ff,#8a6bff 50%,#4a63e8);animation:float 2.4s ease-in-out infinite alternate}
+@keyframes float{to{transform:translateY(-5px) rotate(2deg)}}
+.eyes{transform-origin:50px 43px;animation:blink 4s infinite}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+.pupil{transform:translate(var(--x,0),var(--y,0));transition:transform .15s}
+.open,.frown,.joy{display:none}
+[data-mood=think] .pupil{animation:look .9s ease-in-out infinite alternate}
+@keyframes look{from{transform:translate(-3px,-4px)}to{transform:translate(3px,-4px)}}
+[data-mood=talk] .smile,[data-mood=sad] .smile,[data-mood=happy] .eyes,[data-mood=think] .smile{display:none}
+[data-mood=talk] .open,[data-mood=think] .open{display:inline;transform-origin:50px 68px}
+[data-mood=talk] .open{animation:talk .2s infinite alternate}
+[data-mood=think] .open{transform:scale(.5)}
+@keyframes talk{from{transform:scaleY(.2)}}
+[data-mood=happy] .joy,[data-mood=sad] .frown{display:inline}
+[data-mood=happy] .face{animation:jump .45s ease-in-out infinite alternate}
+@keyframes jump{from{transform:scale(1.08,.92)}to{transform:translateY(-12px) scale(.96,1.05)}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.fx{position:fixed;bottom:-30px;pointer-events:none;animation:rise linear forwards;z-index:5}
+@keyframes rise{to{transform:translateY(-110vh) rotate(360deg);opacity:0}}
+#start .face{animation:float 2.4s ease-in-out infinite alternate,glow 1.8s ease-in-out infinite alternate}
+@keyframes glow{from{box-shadow:0 0 15px #8a6bff66}to{box-shadow:0 0 55px #8a6bff,0 0 90px #3d8bfd88}}
+#load{background-size:200% 100%;background-image:linear-gradient(90deg,var(--a),var(--b),#f062c0,var(--a));animation:shine 3s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+header{animation:drop .5s}@keyframes drop{from{transform:translateY(-100%)}}
+</style>
+</head>
+<body data-mood="idle">
+<header>
+  <div class="face"></div>
+  <div><b>Мой ИИ</b><small id="state">спит, пока нет модели</small></div>
+</header>
+<main id="chat">
+  <div id="start">
+    <div class="face"></div>
+    <select id="model" aria-label="Модель">
+      <option value="Qwen2.5-0.5B-Instruct">Лёгкая — для телефона</option>
+      <option value="Qwen2.5-1.5B-Instruct">Умнее — мощное устройство</option>
+    </select>
+    <button id="load">⬇ Скачать и начать</button>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <div id="status">Лучше скачивать по Wi-Fi.</div>
+  </div>
+</main>
+<footer>
+  <textarea id="input" rows="1" placeholder="Сообщение" disabled></textarea>
+  <button id="send" disabled aria-label="Отправить">➤</button>
+</footer>
+
+<script type="text/worker" id="worker">
+import {pipeline, TextStreamer, InterruptableStoppingCriteria} from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1";
+const stop = new InterruptableStoppingCriteria();
+let gen;
+onmessage = async ({data}) => {
+  if (data.type === "stop") return stop.interrupt();
+  try {
+    if (data.type === "load") {
+      gen = await pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {dtype:"q8", device:"wasm",
+        progress_callback: p => { if (p.status === "progress" && p.file.includes("onnx")) postMessage({type:"progress", value:p.progress/100}); }});
+    } else {
+      stop.reset();
+      await gen(data.messages, {max_new_tokens:200, do_sample:true, temperature:0.7, stopping_criteria:stop,
+        streamer: new TextStreamer(gen.tokenizer, {skip_prompt:true, skip_special_tokens:true, callback_function: text => postMessage({type:"token", text})})});
+    }
+    postMessage({type:"done"});
+  } catch (e) { postMessage({type:"error", text:String(e.message || e)}); }
+};
+</script>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const svg = `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+<g fill="#ff8fc8" opacity=".7"><ellipse cx="20" cy="60" rx="8" ry="5"/><ellipse cx="80" cy="60" rx="8" ry="5"/></g>
+<g class="eyes"><g fill="#fff"><ellipse cx="34" cy="43" rx="11" ry="13"/><ellipse cx="66" cy="43" rx="11" ry="13"/></g>
+<g class="pupil"><g fill="#1b1640"><circle cx="35" cy="45" r="6"/><circle cx="65" cy="45" r="6"/></g><g fill="#fff"><circle cx="37" cy="42" r="2.3"/><circle cx="67" cy="42" r="2.3"/></g></g></g>
+<g fill="none" stroke="#1b1640" stroke-width="4" stroke-linecap="round">
+<path class="joy" d="M24 46q10-13 20 0M56 46q10-13 20 0"/><path class="smile" d="M38 66q12 12 24 0"/><path class="frown" d="M39 73q11-11 22 0"/></g>
+<ellipse class="open" cx="50" cy="70" rx="10" ry="9" fill="#1b1640"/></svg>`;
+document.querySelectorAll(".face").forEach(f => f.innerHTML = svg);
+
+let engine, busy = false, timer;
+const history = [];
+const system = {role:"system", content:"Ты весёлый дружелюбный ассистент. Отвечай на языке пользователя, кратко."};
+
+function mood(m, ms){
+  clearTimeout(timer);
+  document.body.dataset.mood = m;
+  if (ms) timer = setTimeout(() => mood("idle"), ms);
+}
+const look = e => {
+  document.documentElement.style.setProperty("--x", (e.clientX / innerWidth - .5) * 8 + "px");
+  document.documentElement.style.setProperty("--y", (e.clientY / innerHeight - .4) * 8 + "px");
+};
+addEventListener("pointermove", look);
+addEventListener("pointerdown", look);
+document.querySelectorAll(".face").forEach(f => f.onclick = () => { if (!busy) mood("happy", 1200); });
+
+const down = () => $("chat").scrollTop = $("chat").scrollHeight;
+function add(text, mine){
+  const el = document.createElement("div"), body = document.createElement("span"), time = document.createElement("small");
+  el.className = mine ? "msg me" : "msg";
+  body.textContent = text;
+  time.textContent = new Date().toLocaleTimeString("ru", {hour:"2-digit", minute:"2-digit"});
+  el.append(body, time);
+  $("chat").append(el);
+  down();
+  return body;
+}
+
+function burst(n){
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("span");
+    p.className = "fx";
+    p.textContent = ["✨","💜","⭐","🫧","🎉"][i % 5];
+    p.style.cssText = `left:${Math.random()*95}vw;font-size:${14+Math.random()*18}px;animation-duration:${2+Math.random()*3}s`;
+    p.onanimationend = () => p.remove();
+    document.body.append(p);
+  }
+}
+setInterval(() => burst(1), 1500);
+
+function progress(v){
+  $("bar").value = v;
+  $("status").textContent = `${stage}: ${Math.round(v*100)}%`;
+}
+let stage = "";
+
+async function loadGPU(useIndexedDBCache){
+  const adapter = await navigator.gpu?.requestAdapter();
+  if (!adapter) throw new Error("нет WebGPU");
+  const webllm = await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm");
+  const type = adapter.features.has("shader-f16") ? "q4f16_1" : "q4f32_1";
+  const e = await webllm.CreateMLCEngine(`${$("model").value}-${type}-MLC`, {
+    appConfig: {...webllm.prebuiltAppConfig, useIndexedDBCache},
+    initProgressCallback: p => progress(p.progress)
+  });
+  return {
+    stop: () => e.interruptGenerate(),
+    ask: async (messages, on) => {
+      const stream = await e.chat.completions.create({messages, stream:true, temperature:0.7, max_tokens:400});
+      for await (const c of stream) on(c.choices[0]?.delta?.content || "");
+    }
+  };
+}
+
+async function loadCPU(){
+  const url = URL.createObjectURL(new Blob([$("worker").textContent], {type:"text/javascript"}));
+  const w = new Worker(url, {type:"module"});
+  const call = (msg, on) => new Promise((ok, bad) => {
+    w.onmessage = ({data}) => {
+      if (data.type === "progress") progress(data.value);
+      else if (data.type === "token") on(data.text);
+      else if (data.type === "done") ok();
+      else bad(new Error(data.text));
+    };
+    w.onerror = e => bad(new Error(e.message || "не запустился фоновый поток"));
+    w.postMessage(msg);
+  });
+  await call({type:"load"}).catch(e => { w.terminate(); throw e; });
+  return {stop: () => w.postMessage({type:"stop"}), ask: (messages, on) => call({type:"run", messages}, on)};
+}
+
+$("load").onclick = async () => {
+  busy = true;
+  $("load").disabled = $("model").disabled = true;
+  $("bar").hidden = false;
+  $("state").textContent = "скачивается…";
+  mood("think");
+  const ways = [["Способ 1 из 3", () => loadGPU(true)], ["Способ 2 из 3", () => loadGPU(false)], ["Способ 3, без видеокарты", loadCPU]];
+  const errors = [];
+  for (const [name, way] of ways) {
+    stage = name;
+    progress(0);
+    try { engine = await way(); break; }
+    catch (e) { errors.push(e.message); }
+  }
+  busy = false;
+  if (!engine) {
+    $("status").textContent = "Не получилось. Сделайте скриншот: " + errors.join(" | ").slice(0, 400);
+    $("state").textContent = "не загрузилась";
+    $("load").disabled = $("model").disabled = false;
+    $("bar").hidden = true;
+    return mood("sad");
+  }
+  $("start").remove();
+  $("state").textContent = "в сети";
+  $("input").disabled = $("send").disabled = false;
+  add("Привет! 👋 Я готов болтать.");
+  mood("happy", 2500);
+  burst(40);
+};
+
+async function send(){
+  if (busy) { engine.stop(); return; }
+  const text = $("input").value.trim();
+  if (!text || !engine) return;
+  busy = true;
+  $("input").value = "";
+  $("send").textContent = "■";
+  $("state").textContent = "печатает…";
+  add(text, true);
+  history.push({role:"user", content:text});
+  const out = add("");
+  out.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+  mood("think");
+  try {
+    let answer = "";
+    await engine.ask([system, ...history.slice(-9)], piece => {
+      if (!piece) return;
+      if (!answer) mood("talk");
+      answer += piece;
+      out.textContent = answer;
+      down();
+    });
+    if (!answer) out.textContent = "…";
+    history.push({role:"assistant", content:answer});
+    mood("happy", 1200);
+    burst(5);
+  } catch (e) {
+    out.textContent = "Ошибка: " + e.message;
+    history.pop();
+    mood("sad", 3000);
+  }
+  busy = false;
+  $("send").textContent = "➤";
+  $("state").textContent = "в сети";
+}
+
+$("send").onclick = send;
+$("input").onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) {
+    e.preventDefault();
+    if (!busy) send();
+  }
+};
+</script>
+</body>
+</html>
